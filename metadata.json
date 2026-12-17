@@ -1,0 +1,6 @@
+{
+  "name": "THIRTY3 — Arbre des Sephiroth (Live Ascension Room)",
+  "description": "Plateforme cyber-occulte de développement spirituel, de connaissance de soi et d'alchimie psychologique basée sur l'Arbre de Vie kabbalistique, les 22 Sentiers, le Miroir des Kliphoth et la matrice de sigils temps réel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

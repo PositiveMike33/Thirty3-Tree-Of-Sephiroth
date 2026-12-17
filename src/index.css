@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Outfit", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-vantablack: #000000;
+  --color-matrix: #39ff14;
+  --color-sacred-gold: #ffd700;
+  --color-sacred-bronze: #d48a3b;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #000000;
+    font-family: var(--font-sans);
+    color: #e4e8e4;
+  }
+
+  /* Custom sleek dark scrollbar for internal panels */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.55);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(57, 255, 20, 0.28);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(57, 255, 20, 0.52);
+  }
+}
+
+.cockpit-glass {
+  background: linear-gradient(180deg, rgba(5, 14, 10, 0.9) 0%, rgba(3, 8, 6, 0.92) 100%);
+}
+
+.cockpit-glass-soft {
+  background: linear-gradient(180deg, rgba(4, 12, 8, 0.82) 0%, rgba(2, 7, 5, 0.86) 100%);
+}
+
+.gold-title-glow {
+  color: #ffd700;
+  text-shadow: 0 0 14px rgba(212, 138, 59, 0.55), 0 0 4px rgba(255, 215, 0, 0.3);
+}
+
+.matrix-glow-border {
+  border-color: rgba(57, 255, 20, 0.78);
+  box-shadow:
+    0 0 18px rgba(57, 255, 20, 0.16),
+    inset 0 0 14px rgba(57, 255, 20, 0.06);
+}
+
+.kliphoth-glow-border {
+  border-color: rgba(239, 68, 68, 0.75);
+  box-shadow:
+    0 0 22px rgba(185, 28, 28, 0.25),
+    inset 0 0 18px rgba(127, 29, 29, 0.14);
+}
+
+@keyframes pulsePath {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-path-pulse {
+  animation: pulsePath 2.8s ease-in-out infinite;
+}
+
+@keyframes spinSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-very-slow {
+  animation: spinSlow 90s linear infinite;
+}
+
+@keyframes goldFocusOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes goldFocusPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-gold-orbit {
+  animation: goldFocusOrbit 16s linear infinite;
+}
+
+.animate-gold-pulse {
+  animation: goldFocusPulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-path-pulse,
+  .animate-spin-very-slow,
+  .animate-gold-orbit,
+  .animate-gold-pulse {
+    animation: none;
+  }
+}
