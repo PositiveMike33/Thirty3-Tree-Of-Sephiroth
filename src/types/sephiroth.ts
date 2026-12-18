@@ -129,14 +129,84 @@ export interface MatrixSettings {
   builtinSigils: Record<BuiltinSigilId, boolean>;
 }
 
-export type FrequencyHz = 33 | 144 | 432 | 528;
+export type FrequencyHz = number;
+
+export type BrainwaveBand = 'Delta' | 'Theta' | 'Alpha' | 'Beta' | 'Gamma';
+
+export interface SphereFrequencyProfile {
+  code: SphereCode;
+  carrierHz: number; // 33 Hz (Malkuth) .. 963 Hz (Kether)
+  binauralBeatHz: number; // 0.5 .. 40 Hz
+  brainwaveBand: BrainwaveBand;
+  stateLabel: string;
+  intention: string;
+}
 
 export interface AudioSettings {
   isPlaying: boolean;
-  frequency: FrequencyHz;
+  frequency: number; // 33..963 Hz
   volume: number; // 0..1
   binauralEnabled: boolean;
-  binauralBeatHz: number; // 4..12 Hz
+  binauralBeatHz: number; // 0.5..40 Hz
+  autoSyncSphere: boolean;
+  activeSphereCode: SphereCode;
+}
+
+export interface SealedCryptoSignature {
+  algorithm: 'Ed25519-SIMULATED (SHA-256-DERIVED)';
+  simulated: true;
+  simulatedNotice: string;
+  keyId: string;
+  signerFingerprint: string;
+  payloadSha256: string;
+  signatureHex: string; // 128 hex chars (64 bytes, Ed25519-equivalent length)
+  signedAt: string;
+}
+
+export interface SealedCryptoPayload {
+  schema: 'thirty3.sephiroth.crypto-seal.v2';
+  exportedAt: string;
+  integrityAudit: {
+    ledgerValid: boolean;
+    checkedBlocks: number;
+    genesisHash: string;
+    headHash: string;
+  };
+  treeOfLife: {
+    activatedCoreSpheres: number;
+    totalCoreSpheres: number;
+    daatUnlocked: boolean;
+    illuminatedPathsCount: number;
+    pillarBalance: PillarBalance;
+    spheres: Array<
+      SphereProgress & {
+        name: string;
+        title: string;
+        pillar: PillarType;
+        kliphah: string;
+        status: SphereStatus;
+        tunedFrequencyHz: number;
+        binauralBeatHz: number;
+      }
+    >;
+  };
+  validatedSha256Ledger: LedgerEntry[];
+  journalNotes: {
+    pardesEntries: PardesEntry[];
+    tikkounReflections: Array<{
+      ledgerId: string;
+      timestamp: string;
+      sphereCode: SphereCode | 'ALL';
+      summary: string;
+      reflection: string;
+      hash: string;
+    }>;
+  };
+}
+
+export interface SealedCryptoBundle {
+  payload: SealedCryptoPayload;
+  digitalSignature: SealedCryptoSignature;
 }
 
 export type NavSection =

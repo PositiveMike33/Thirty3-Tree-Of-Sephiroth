@@ -25,6 +25,7 @@ import {
   computePillarBalance,
   countActivatedCoreSpheres,
   createSealedLedgerEntry,
+  getSphereFrequencyProfile,
   isDaatUnlocked,
 } from './core/engine';
 import {
@@ -54,18 +55,44 @@ export default function App() {
   const [rightPanelMode, setRightPanelMode] = useState<'sphere' | 'synthesis'>('sphere');
   const [showExportModal, setShowExportModal] = useState(false);
 
-  const [audioSettings, setAudioSettings] = useState<AudioSettings>({
-    isPlaying: false,
-    frequency: 432,
-    volume: 0.45,
-    binauralEnabled: false,
-    binauralBeatHz: 7.83,
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(() => {
+    const initialProfile = getSphereFrequencyProfile('TI');
+    return {
+      isPlaying: false,
+      frequency: initialProfile.carrierHz,
+      volume: 0.45,
+      binauralEnabled: true,
+      binauralBeatHz: initialProfile.binauralBeatHz,
+      autoSyncSphere: true,
+      activeSphereCode: 'TI',
+    };
   });
 
   // Persist every state change to LocalDB (localStorage + IndexedDB mirror)
   useEffect(() => {
     savePersistedState(appState);
   }, [appState]);
+
+  // Dynamically sync carrier frequency (33Hz Malkuth -> 963Hz Kether) and binaural beat with the active sphere
+  useEffect(() => {
+    if (!audioSettings.autoSyncSphere) return;
+    const profile = getSphereFrequencyProfile(selectedSphere);
+    setAudioSettings((prev) => {
+      if (
+        prev.activeSphereCode === selectedSphere &&
+        prev.frequency === profile.carrierHz &&
+        prev.binauralBeatHz === profile.binauralBeatHz
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        activeSphereCode: selectedSphere,
+        frequency: profile.carrierHz,
+        binauralBeatHz: profile.binauralBeatHz,
+      };
+    });
+  }, [selectedSphere, audioSettings.autoSyncSphere]);
 
   // Keep Web Audio API engine synced with audio settings
   useEffect(() => {
@@ -114,9 +141,26 @@ export default function App() {
     setSelectedSphere(code);
   }, []);
 
-  const handleUpdateAudio = useCallback((patch: Partial<AudioSettings>) => {
-    setAudioSettings((prev) => ({ ...prev, ...patch }));
-  }, []);
+  const handleUpdateAudio = useCallback(
+    (patch: Partial<AudioSettings>) => {
+      setAudioSettings((prev) => {
+        if (patch.autoSyncSphere === true) {
+          const targetSphere = patch.activeSphereCode ?? selectedSphere;
+          const profile = getSphereFrequencyProfile(targetSphere);
+          return {
+            ...prev,
+            ...patch,
+            autoSyncSphere: true,
+            activeSphereCode: targetSphere,
+            frequency: profile.carrierHz,
+            binauralBeatHz: profile.binauralBeatHz,
+          };
+        }
+        return { ...prev, ...patch };
+      });
+    },
+    [selectedSphere]
+  );
 
   const handleUpdateMatrixSettings = useCallback((patch: Partial<MatrixSettings>) => {
     setAppState((prev) => ({
@@ -422,6 +466,8 @@ export default function App() {
       case 'frequences-somatique':
         return (
           <FrequenciesSomaticView
+            selectedSphere={selectedSphere}
+            onSelectSphere={handleSelectSphere}
             audioSettings={audioSettings}
             onUpdateAudio={handleUpdateAudio}
           />
@@ -456,6 +502,7 @@ export default function App() {
         activatedCount={activatedCount}
         daatUnlocked={daatUnlocked}
         latestHash={latestHash}
+        selectedSphere={selectedSphere}
         audioSettings={audioSettings}
         onUpdateAudio={handleUpdateAudio}
         onNavigate={handleNavigate}
@@ -490,6 +537,9 @@ export default function App() {
           pillarBalance={pillarBalance}
           ledger={appState.ledger}
           kliphothMode={isKliphothVisual}
+          audioSettings={audioSettings}
+          onUpdateAudio={handleUpdateAudio}
+          onOpenFrequencies={() => setActiveSection('frequences-somatique')}
           onToggleChallenge={handleToggleChallenge}
           onMarkSomaticComplete={handleMarkSomaticComplete}
           onSealSphere={handleSealSphere}

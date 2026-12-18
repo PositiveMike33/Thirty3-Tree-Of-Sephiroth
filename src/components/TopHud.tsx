@@ -1,36 +1,46 @@
 import React from 'react';
 import {
   Activity,
+  AudioWaveform,
   Check,
   Database,
   Download,
   Headphones,
+  Link2,
   Pause,
   Play,
   ShieldCheck,
   Sparkles,
   Volume2,
 } from 'lucide-react';
-import { AudioSettings, FrequencyHz, NavSection, PillarBalance } from '../types/sephiroth';
+import { classifyBrainwaveBand } from '../core/engine';
+import { SEPHIROTH_MAP } from '../data/sephirothData';
+import { AudioSettings, NavSection, PillarBalance, SphereCode } from '../types/sephiroth';
 
 interface TopHudProps {
   pillarBalance: PillarBalance;
   activatedCount: number;
   daatUnlocked: boolean;
   latestHash: string;
+  selectedSphere: SphereCode;
   audioSettings: AudioSettings;
   onUpdateAudio: (patch: Partial<AudioSettings>) => void;
   onNavigate: (section: NavSection) => void;
   onOpenExport: () => void;
 }
 
-const FREQUENCIES: FrequencyHz[] = [33, 144, 432, 528];
+const QUICK_ANCHOR_FREQS: Array<{ hz: number; beat: number; label: string }> = [
+  { hz: 33, beat: 2.5, label: '33Hz' },
+  { hz: 528, beat: 10.0, label: '528Hz' },
+  { hz: 963, beat: 40.0, label: '963Hz' },
+];
 
 export const TopHud: React.FC<TopHudProps> = ({
   pillarBalance,
   activatedCount,
   daatUnlocked,
   latestHash,
+  selectedSphere,
   audioSettings,
   onUpdateAudio,
   onNavigate,
@@ -44,6 +54,8 @@ export const TopHud: React.FC<TopHudProps> = ({
   }).format(new Date());
 
   const shortHash = latestHash ? latestHash.slice(0, 10) : '0000000000';
+  const activeDef = SEPHIROTH_MAP[selectedSphere];
+  const brainwaveBand = classifyBrainwaveBand(audioSettings.binauralBeatHz);
 
   return (
     <header className="relative z-20 shrink-0 border-b border-[#39FF14]/25 bg-black/95 px-3 py-1.5 select-none">
@@ -128,17 +140,18 @@ export const TopHud: React.FC<TopHudProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Cycle Date, Web Audio API Synthesizer, Action Buttons */}
+      {/* Row 2: Cycle Date, Dynamic Sphere-Synced Binaural Console, Action Buttons */}
       <div className="mt-1.5 pt-1.5 border-t border-zinc-900 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-[11px] font-mono text-zinc-400 capitalize whitespace-nowrap px-2 py-0.5 rounded border border-zinc-800/90 bg-zinc-950/80">
             Cycle · {todayFormatted}
           </span>
 
-          {/* Integrated Web Audio API Frequency Console */}
+          {/* Integrated Dynamic Web Audio Binaural Console (33Hz Malkuth -> 963Hz Kether) */}
           <div
-            className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#D48A3B]/35 bg-[#080d09]/95"
-            aria-label="Synthétiseur de fréquences Web Audio"
+            data-testid="hud-binaural-console"
+            className="flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#D48A3B]/40 bg-[#080d09]/95"
+            aria-label="Générateur binaural dynamique synchronisé aux sphères"
           >
             <button
               type="button"
@@ -153,19 +166,63 @@ export const TopHud: React.FC<TopHudProps> = ({
               {audioSettings.isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             </button>
 
-            <div className="flex items-center gap-0.5">
-              {FREQUENCIES.map((hz) => (
+            <button
+              type="button"
+              onClick={() => onNavigate('frequences-somatique')}
+              title={`Ouvrir la console binaurale avancée (${activeDef.name})`}
+              data-testid="hud-frequency-readout"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#FFD700]/45 bg-[#140e05] hover:border-[#FFD700] text-[10px] font-mono tabular-nums text-[#FFD700] whitespace-nowrap transition-colors"
+            >
+              <AudioWaveform className="w-3 h-3 text-[#39FF14]" />
+              <span className="font-bold">{audioSettings.frequency}Hz</span>
+              <span className="text-zinc-500">·</span>
+              <span style={{ color: activeDef.color }} className="font-bold">
+                {selectedSphere}
+              </span>
+              <span className="hidden sm:inline text-purple-300">
+                Δ{audioSettings.binauralBeatHz.toFixed(1)}Hz ({brainwaveBand})
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                onUpdateAudio({
+                  autoSyncSphere: !audioSettings.autoSyncSphere,
+                  activeSphereCode: selectedSphere,
+                })
+              }
+              aria-pressed={audioSettings.autoSyncSphere}
+              title="Synchroniser automatiquement la fréquence (33Hz→963Hz) et le battement avec la sphère active"
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors whitespace-nowrap ${
+                audioSettings.autoSyncSphere
+                  ? 'border-[#39FF14]/70 bg-[#39FF14]/15 text-[#39FF14]'
+                  : 'border-zinc-800 text-zinc-500 hover:text-zinc-300'
+              }`}
+            >
+              <Link2 className="w-3 h-3" />
+              <span>Auto</span>
+            </button>
+
+            <div className="hidden xl:flex items-center gap-0.5">
+              {QUICK_ANCHOR_FREQS.map((preset) => (
                 <button
-                  key={hz}
+                  key={preset.hz}
                   type="button"
-                  onClick={() => onUpdateAudio({ frequency: hz })}
+                  onClick={() =>
+                    onUpdateAudio({
+                      autoSyncSphere: false,
+                      frequency: preset.hz,
+                      binauralBeatHz: preset.beat,
+                    })
+                  }
                   className={`px-1.5 py-0.5 rounded text-[10px] font-mono tabular-nums transition-colors ${
-                    audioSettings.frequency === hz
+                    audioSettings.frequency === preset.hz
                       ? 'bg-[#D48A3B]/30 text-[#FFD700] border border-[#FFD700]/60'
                       : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
                   }`}
                 >
-                  {hz}Hz
+                  {preset.label}
                 </button>
               ))}
             </div>
@@ -195,7 +252,7 @@ export const TopHud: React.FC<TopHudProps> = ({
                 step={0.05}
                 value={audioSettings.volume}
                 onChange={(e) => onUpdateAudio({ volume: Number(e.target.value) })}
-                className="w-14 accent-[#39FF14]"
+                className="w-12 accent-[#39FF14]"
               />
             </div>
           </div>
@@ -225,10 +282,11 @@ export const TopHud: React.FC<TopHudProps> = ({
             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-zinc-700 bg-zinc-950/90 hover:border-[#FFD700]/70 hover:text-[#FFD700] text-[11px] font-medium text-zinc-200 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
-            Export Obsidian (.md / .json)
+            Export Scellé (.json / .md)
           </button>
         </div>
       </div>
     </header>
   );
 };
+

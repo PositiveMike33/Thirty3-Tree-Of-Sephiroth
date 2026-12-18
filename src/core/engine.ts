@@ -5,12 +5,16 @@ import {
   SPHERE_ORDER,
 } from '../data/sephirothData';
 import {
+  BrainwaveBand,
   LedgerEntry,
   Path22,
   PersistedAppState,
   PillarBalance,
   PillarType,
+  SealedCryptoBundle,
+  SealedCryptoPayload,
   SphereCode,
+  SphereFrequencyProfile,
   SphereProgress,
   SphereStatus,
   VectorStroke,
@@ -637,4 +641,314 @@ export function generateIntentionSigil(intention: string): IntentionSigilResult 
     isValid: true,
   };
 }
+
+/* =========================================================================
+   DYNAMIC KABBALISTIC BINAURAL FREQUENCY ENGINE (33 Hz MALKUTH → 963 Hz KETHER)
+   ========================================================================= */
+
+export const SPHERE_FREQUENCY_PROFILES: Record<SphereCode, SphereFrequencyProfile> = {
+  MA: {
+    code: 'MA',
+    carrierHz: 33,
+    binauralBeatHz: 2.5,
+    brainwaveBand: 'Delta',
+    stateLabel: 'Delta · Ancrage profond',
+    intention: 'Résonance THIRTY3 · Enracinement somatique, stabilité corporelle et incarnation.',
+  },
+  YE: {
+    code: 'YE',
+    carrierHz: 174,
+    binauralBeatHz: 4.5,
+    brainwaveBand: 'Theta',
+    stateLabel: 'Theta bas · Subconscient',
+    intention: 'Fondation onirique, apaisement des tensions et reprogrammation des habitudes.',
+  },
+  HO: {
+    code: 'HO',
+    carrierHz: 285,
+    binauralBeatHz: 14.0,
+    brainwaveBand: 'Beta',
+    stateLabel: 'Beta bas · Clarté mentale',
+    intention: 'Structuration cognitive, précision analytique et parole juste.',
+  },
+  NE: {
+    code: 'NE',
+    carrierHz: 396,
+    binauralBeatHz: 7.83,
+    brainwaveBand: 'Theta',
+    stateLabel: 'Schumann 7.83 Hz · Élan vital',
+    intention: 'Libération des blocages émotionnels et endurance créative soutenue.',
+  },
+  GE: {
+    code: 'GE',
+    carrierHz: 417,
+    binauralBeatHz: 16.0,
+    brainwaveBand: 'Beta',
+    stateLabel: 'Beta actif · Discernement',
+    intention: 'Rigueur constructive, coupure des distractions et discipline souveraine.',
+  },
+  TI: {
+    code: 'TI',
+    carrierHz: 528,
+    binauralBeatHz: 10.0,
+    brainwaveBand: 'Alpha',
+    stateLabel: 'Alpha · Cohérence cardiaque',
+    intention: 'Harmonisation centrale des 3 Piliers, réparation cellulaire et beauté.',
+  },
+  CS: {
+    code: 'CS',
+    carrierHz: 639,
+    binauralBeatHz: 8.5,
+    brainwaveBand: 'Alpha',
+    stateLabel: 'Alpha · Ouverture & Lien',
+    intention: 'Expansion bienveillante, abondance consciente et rayonnement relationnel.',
+  },
+  DA: {
+    code: 'DA',
+    carrierHz: 741,
+    binauralBeatHz: 6.0,
+    brainwaveBand: 'Theta',
+    stateLabel: 'Theta profond · Abîme',
+    intention: 'Traversée du voile de Da’at, lucidité intuitive et transmutation de l’ombre.',
+  },
+  BI: {
+    code: 'BI',
+    carrierHz: 777,
+    binauralBeatHz: 12.0,
+    brainwaveBand: 'Alpha',
+    stateLabel: 'Alpha-SMR · Architecture',
+    intention: 'Compréhension systémique, silence contemplatif et gestation des formes.',
+  },
+  CH: {
+    code: 'CH',
+    carrierHz: 852,
+    binauralBeatHz: 33.0,
+    brainwaveBand: 'Gamma',
+    stateLabel: 'Gamma 33 Hz · Éclair intuitif',
+    intention: 'Éveil de la sagesse directe, étincelle créatrice et vision panoramique.',
+  },
+  KE: {
+    code: 'KE',
+    carrierHz: 963,
+    binauralBeatHz: 40.0,
+    brainwaveBand: 'Gamma',
+    stateLabel: 'Gamma 40 Hz · Unité Couronne',
+    intention: 'Syntonisation supérieure, présence pure et alignement intégral de l’Arbre.',
+  },
+};
+
+export const ASCENDING_SPHERE_FREQUENCIES: SphereCode[] = [
+  'MA',
+  'YE',
+  'HO',
+  'NE',
+  'GE',
+  'TI',
+  'CS',
+  'DA',
+  'BI',
+  'CH',
+  'KE',
+];
+
+export function getSphereFrequencyProfile(code: SphereCode): SphereFrequencyProfile {
+  return SPHERE_FREQUENCY_PROFILES[code];
+}
+
+export function classifyBrainwaveBand(beatHz: number): BrainwaveBand {
+  if (beatHz < 4) return 'Delta';
+  if (beatHz < 8) return 'Theta';
+  if (beatHz < 13) return 'Alpha';
+  if (beatHz < 30) return 'Beta';
+  return 'Gamma';
+}
+
+export function computeStereoChannels(
+  carrierHz: number,
+  beatHz: number,
+  binauralEnabled: boolean
+): { leftHz: number; rightHz: number; effectiveBeatHz: number } {
+  const safeCarrier = Math.max(33, Math.min(963, carrierHz));
+  const safeBeat = Math.max(0.5, Math.min(40, beatHz));
+  if (!binauralEnabled) {
+    const rounded = Math.round(safeCarrier * 100) / 100;
+    return { leftHz: rounded, rightHz: rounded, effectiveBeatHz: 0 };
+  }
+  const half = safeBeat / 2;
+  const leftHz = Math.max(20, Math.round((safeCarrier - half) * 100) / 100);
+  const rightHz = Math.round((leftHz + safeBeat) * 100) / 100;
+  return {
+    leftHz,
+    rightHz,
+    effectiveBeatHz: Math.round((rightHz - leftHz) * 100) / 100,
+  };
+}
+
+/* =========================================================================
+   CRYPTOGRAPHIC SEALED & SIGNED JSON EXPORT ENGINE (SIMULATED ED25519 SEAL)
+   ========================================================================= */
+
+const SIMULATED_SIGNER_KEY_ID = 'THIRTY3-LOCAL-ED25519-SIM-33';
+const SIMULATED_SIGNATURE_DOMAIN = 'THIRTY3::SEPHIROTH::SEALED_EXPORT::V2';
+
+export async function buildSealedCryptographicExport(
+  state: PersistedAppState,
+  exportedAtOverride?: string
+): Promise<SealedCryptoBundle> {
+  const exportedAt = exportedAtOverride ?? new Date().toISOString();
+  const balance = computePillarBalance(state.progress);
+  const audit = await verifyLedgerChain(state.ledger);
+  const genesisHash = state.ledger[0]?.hash ?? '0'.repeat(64);
+  const headHash = state.ledger[state.ledger.length - 1]?.hash ?? '0'.repeat(64);
+
+  const payload: SealedCryptoPayload = {
+    schema: 'thirty3.sephiroth.crypto-seal.v2',
+    exportedAt,
+    integrityAudit: {
+      ledgerValid: audit.valid,
+      checkedBlocks: audit.checkedCount,
+      genesisHash,
+      headHash,
+    },
+    treeOfLife: {
+      activatedCoreSpheres: countActivatedCoreSpheres(state.progress),
+      totalCoreSpheres: 10,
+      daatUnlocked: isDaatUnlocked(state.progress),
+      illuminatedPathsCount: PATHS_22.filter((p) => isPathIlluminated(p, state.progress)).length,
+      pillarBalance: balance,
+      spheres: SPHERE_ORDER.map((code) => {
+        const def = SEPHIROTH_MAP[code];
+        const freq = getSphereFrequencyProfile(code);
+        return {
+          ...state.progress[code],
+          name: def.name,
+          title: def.title,
+          pillar: def.pillar,
+          kliphah: def.kliphahName,
+          status: getSphereStatus(code, state.progress, balance),
+          tunedFrequencyHz: freq.carrierHz,
+          binauralBeatHz: freq.binauralBeatHz,
+        };
+      }),
+    },
+    validatedSha256Ledger: state.ledger,
+    journalNotes: {
+      pardesEntries: state.pardesEntries,
+      tikkounReflections: state.ledger
+        .filter((entry) => Boolean(entry.reflection && entry.reflection.trim().length > 0))
+        .map((entry) => ({
+          ledgerId: entry.id,
+          timestamp: entry.timestamp,
+          sphereCode: entry.sphereCode,
+          summary: entry.summary,
+          reflection: entry.reflection!,
+          hash: entry.hash,
+        })),
+    },
+  };
+
+  const canonicalPayload = JSON.stringify(payload);
+  const payloadSha256 = await sha256Hex(canonicalPayload);
+  const signerFingerprint = (
+    await sha256Hex(`${SIMULATED_SIGNER_KEY_ID}::${genesisHash}`)
+  ).slice(0, 32);
+
+  // Deterministic 64-byte (128 hex char) simulated digital signature bound to payload digest, ledger head, and signer fingerprint
+  const sigPartA = await sha256Hex(
+    `${SIMULATED_SIGNATURE_DOMAIN}::A::${payloadSha256}::${headHash}::${exportedAt}`
+  );
+  const sigPartB = await sha256Hex(
+    `${SIMULATED_SIGNATURE_DOMAIN}::B::${sigPartA}::${SIMULATED_SIGNER_KEY_ID}::${signerFingerprint}`
+  );
+
+  return {
+    payload,
+    digitalSignature: {
+      algorithm: 'Ed25519-SIMULATED (SHA-256-DERIVED)',
+      simulated: true,
+      simulatedNotice:
+        'Signature numérique simulée hors-ligne dérivée du condensat SHA-256 canonique et de la chaîne de blocs locale THIRTY3.',
+      keyId: SIMULATED_SIGNER_KEY_ID,
+      signerFingerprint,
+      payloadSha256,
+      signatureHex: `${sigPartA}${sigPartB}`,
+      signedAt: exportedAt,
+    },
+  };
+}
+
+export async function verifySealedCryptographicExport(
+  bundle: SealedCryptoBundle
+): Promise<{
+  valid: boolean;
+  payloadDigestMatches: boolean;
+  signatureMatches: boolean;
+  ledgerValid: boolean;
+  reason?: string;
+}> {
+  const canonicalPayload = JSON.stringify(bundle.payload);
+  const expectedPayloadSha256 = await sha256Hex(canonicalPayload);
+  const payloadDigestMatches = expectedPayloadSha256 === bundle.digitalSignature.payloadSha256;
+
+  const genesisHash = bundle.payload.validatedSha256Ledger[0]?.hash ?? '0'.repeat(64);
+  const headHash =
+    bundle.payload.validatedSha256Ledger[bundle.payload.validatedSha256Ledger.length - 1]?.hash ??
+    '0'.repeat(64);
+
+  const expectedFingerprint = (
+    await sha256Hex(`${bundle.digitalSignature.keyId}::${genesisHash}`)
+  ).slice(0, 32);
+
+  const expectedPartA = await sha256Hex(
+    `${SIMULATED_SIGNATURE_DOMAIN}::A::${expectedPayloadSha256}::${headHash}::${bundle.digitalSignature.signedAt}`
+  );
+  const expectedPartB = await sha256Hex(
+    `${SIMULATED_SIGNATURE_DOMAIN}::B::${expectedPartA}::${bundle.digitalSignature.keyId}::${expectedFingerprint}`
+  );
+  const expectedSignature = `${expectedPartA}${expectedPartB}`;
+
+  const signatureMatches =
+    expectedFingerprint === bundle.digitalSignature.signerFingerprint &&
+    expectedSignature === bundle.digitalSignature.signatureHex;
+
+  const ledgerCheck = await verifyLedgerChain(bundle.payload.validatedSha256Ledger);
+
+  if (!payloadDigestMatches) {
+    return {
+      valid: false,
+      payloadDigestMatches: false,
+      signatureMatches: false,
+      ledgerValid: ledgerCheck.valid,
+      reason: 'Le condensat SHA-256 du contenu JSON ne correspond plus au sceau déclaré (altération détectée).',
+    };
+  }
+
+  if (!signatureMatches) {
+    return {
+      valid: false,
+      payloadDigestMatches: true,
+      signatureMatches: false,
+      ledgerValid: ledgerCheck.valid,
+      reason: 'La signature numérique simulée ne correspond pas à la clé locale ou à la tête de chaîne.',
+    };
+  }
+
+  if (!ledgerCheck.valid) {
+    return {
+      valid: false,
+      payloadDigestMatches: true,
+      signatureMatches: true,
+      ledgerValid: false,
+      reason: ledgerCheck.reason ?? 'Rupture détectée dans le registre SHA-256 exporté.',
+    };
+  }
+
+  return {
+    valid: true,
+    payloadDigestMatches: true,
+    signatureMatches: true,
+    ledgerValid: true,
+  };
+}
+
 

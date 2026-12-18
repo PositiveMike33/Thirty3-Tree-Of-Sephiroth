@@ -323,7 +323,7 @@ export const SEPHIROTH_DEFINITIONS: SephirahDefinition[] = [
     tikkounQuestion:
       'Dans mon conflit actuel le plus vif, à quoi ressemble l’action juste si je retire 100 % du besoin d’avoir raison ?',
     x: 320,
-    y: 472,
+    y: 476,
   },
   {
     id: 7,
@@ -452,7 +452,7 @@ export const SEPHIROTH_DEFINITIONS: SephirahDefinition[] = [
     tikkounQuestion:
       'Quel automatisme invisible gouverne mes décisions quand je suis fatigué, et quel rituel de remplacement je scelle dès ce soir ?',
     x: 320,
-    y: 556,
+    y: 566,
   },
   {
     id: 10,

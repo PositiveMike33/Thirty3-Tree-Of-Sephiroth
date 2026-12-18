@@ -4,14 +4,14 @@ interface SacredCrowSvgProps {
   kliphothMode: boolean;
 }
 
-const CROW_SOURCE_URL = '/src/assets/images/thirty3_crow_emblem_1797503454522.jpg';
+const CROW_SOURCE_URL = '/src/assets/images/ascended33_crow_emblem_1797593238463.jpg';
 
 let cachedTransparentCrowUrl: string | null = null;
 
 /**
- * Converts the crisp white exterior of the generated gilded Crow + THIRTY3 artwork
- * into a clean studio transparent cutout once per session so the black feathers and
- * crimson-gold beveled THIRTY3 float directly over the glowing golden Metatron universe.
+ * Converts the pure white exterior of the ASCENDED 33 gilded Crow artwork
+ * into a clean transparent studio cutout once per session so the upturned golden-black
+ * wings, filigree curls, and crimson ASCENDED 33 float seamlessly inside the Metatron universe.
  */
 function buildTransparentCrowCutout(src: string): Promise<string> {
   if (cachedTransparentCrowUrl) {
@@ -48,7 +48,7 @@ function buildTransparentCrowCutout(src: string): Promise<string> {
         const b = data[idx4 + 2];
         const max = r > g ? (r > b ? r : b) : g > b ? g : b;
         const min = r < g ? (r < b ? r : b) : g < b ? g : b;
-        return r > 224 && g > 224 && b > 224 && max - min < 32;
+        return r > 226 && g > 226 && b > 226 && max - min < 28;
       };
 
       const pushIfBg = (x: number, y: number) => {
@@ -80,7 +80,7 @@ function buildTransparentCrowCutout(src: string): Promise<string> {
         if (y + 1 < h) pushIfBg(x, y + 1);
       }
 
-      // Clear trapped pure-white gaps inside feathers/talons
+      // Clear trapped pure-white gaps inside filigree curls, feathers, and letter counters
       for (let i = 0; i < total; i++) {
         const i4 = i * 4;
         const r = data[i4];
@@ -88,7 +88,7 @@ function buildTransparentCrowCutout(src: string): Promise<string> {
         const b = data[i4 + 2];
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);
-        if (r > 238 && g > 238 && b > 238 && max - min < 18) {
+        if (r > 236 && g > 236 && b > 236 && max - min < 20) {
           isBg[i] = 1;
         }
       }
@@ -123,11 +123,11 @@ function buildTransparentCrowCutout(src: string): Promise<string> {
             const b = data[i4 + 2];
             const lum = (r + g + b) / 3;
             const sat = Math.max(r, g, b) - Math.min(r, g, b);
-            if (lum > 165 && sat < 40) {
-              const alpha = Math.max(0, Math.min(255, Math.round(((236 - lum) / 70) * 255)));
-              data[i4] = Math.round(r * 0.25);
-              data[i4 + 1] = Math.round(g * 0.2);
-              data[i4 + 2] = Math.round(b * 0.12);
+            if (lum > 175 && sat < 34) {
+              const alpha = Math.max(0, Math.min(255, Math.round(((236 - lum) / 62) * 255)));
+              data[i4] = Math.round(r * 0.28);
+              data[i4 + 1] = Math.round(g * 0.22);
+              data[i4 + 2] = Math.round(b * 0.14);
               data[i4 + 3] = alpha;
             }
           }
@@ -138,15 +138,15 @@ function buildTransparentCrowCutout(src: string): Promise<string> {
       cachedTransparentCrowUrl = canvas.toDataURL('image/png');
       resolve(cachedTransparentCrowUrl);
     };
-    img.onerror = () => reject(new Error('Failed to load crow emblem'));
+    img.onerror = () => reject(new Error('Failed to load ASCENDED 33 crow emblem'));
     img.src = src;
   });
 }
 
 /**
- * Exact reference Metatron sacred geometry universe (luminous golden double concentric rings,
- * golden sacred star/hexagram rays, subtle esoteric medallions) + the transparent studio cutout
- * of the gilded Black Crow with spread wings & metallic crimson-gold THIRTY3 centerpiece.
+ * Exact Metatron sacred geometry universe (luminous golden-green double concentric rings,
+ * Metatron cube star rays, subtle esoteric medallions) + the transparent studio cutout
+ * of the gilded upturned-wing Crow with crimson metallic "ASCENDED 33" centerpiece.
  */
 export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) => {
   const [crowUrl, setCrowUrl] = useState<string | null>(cachedTransparentCrowUrl);
@@ -169,7 +169,6 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
   const ringGoldDeep = kliphothMode ? '#991b1b' : '#b8862b';
   const ringAccent = kliphothMode ? '#c084fc' : '#39FF14';
 
-  // Faint golden occult medallions around the outer perimeter matching the reference decor
   const medallions = [
     { x: 144, y: 152, r: 16 },
     { x: 496, y: 152, r: 16 },
@@ -183,32 +182,31 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
     <g aria-hidden="true" className="pointer-events-none select-none">
       <defs>
         <radialGradient id="metatronGoldenAura" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={kliphothMode ? '#991b1b' : '#D48A3B'} stopOpacity="0.34" />
+          <stop offset="0%" stopColor={kliphothMode ? '#991b1b' : '#D48A3B'} stopOpacity="0.32" />
           <stop offset="52%" stopColor={kliphothMode ? '#450a0a' : '#14532d'} stopOpacity="0.16" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0" />
         </radialGradient>
 
         <radialGradient id="crowBacklight" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={kliphothMode ? '#ef4444' : '#f5b841'} stopOpacity="0.32" />
-          <stop offset="55%" stopColor={kliphothMode ? '#7f1d1d' : '#9a5b1f'} stopOpacity="0.14" />
+          <stop offset="0%" stopColor={kliphothMode ? '#ef4444' : '#f5b841'} stopOpacity="0.30" />
+          <stop offset="52%" stopColor={kliphothMode ? '#7f1d1d' : '#15803d'} stopOpacity="0.12" />
           <stop offset="100%" stopColor="#000000" stopOpacity="0" />
         </radialGradient>
       </defs>
 
       {/* Atmospheric Center Aura */}
-      <circle cx="320" cy="386" r="312" fill="url(#metatronGoldenAura)" />
+      <circle cx="320" cy="386" r="314" fill="url(#metatronGoldenAura)" />
 
-      {/* Reference Double Concentric Glowing Golden Outer Metatron Circles */}
+      {/* Reference Double Concentric Glowing Golden-Green Outer Metatron Circles */}
       <g>
-        {/* Outer soft golden glow band */}
         <circle
           cx="320"
           cy="386"
           r="298"
           fill="none"
           stroke={ringGoldBright}
-          strokeWidth="9"
-          strokeOpacity="0.11"
+          strokeWidth="10"
+          strokeOpacity="0.12"
         />
         <circle
           cx="320"
@@ -217,7 +215,7 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
           fill="none"
           stroke={ringGoldBright}
           strokeWidth="2.4"
-          strokeOpacity="0.88"
+          strokeOpacity="0.9"
         />
         <circle
           cx="320"
@@ -234,9 +232,9 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
           r="280"
           fill="none"
           stroke={ringAccent}
-          strokeWidth="0.9"
+          strokeWidth="0.95"
           strokeDasharray="5 7"
-          strokeOpacity="0.45"
+          strokeOpacity="0.48"
         />
         {/* Inner sacred geometry golden ring */}
         <circle
@@ -255,14 +253,14 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
           fill="none"
           stroke={ringGoldBright}
           strokeWidth="1.5"
-          strokeOpacity="0.42"
+          strokeOpacity="0.44"
         />
         <polygon
           points="320,680 574,238 66,238"
           fill="none"
           stroke={ringGoldBright}
           strokeWidth="1.5"
-          strokeOpacity="0.46"
+          strokeOpacity="0.48"
         />
 
         {/* Radiating golden Metatron ley-lines through center */}
@@ -323,35 +321,50 @@ export const SacredCrowSvg: React.FC<SacredCrowSvgProps> = ({ kliphothMode }) =>
         ))}
       </g>
 
-      {/* Warm golden halo directly behind the spread Crow wings */}
-      <ellipse cx="320" cy="382" rx="228" ry="102" fill="url(#crowBacklight)" />
+      {/* Warm golden halo directly behind the upturned Crow wings */}
+      <ellipse cx="320" cy="368" rx="238" ry="120" fill="url(#crowBacklight)" />
 
-      {/* EXACT GILDED BLACK CROW + CRIMSON-GOLD METALLIC THIRTY3 CENTERPIECE */}
+      {/* EXACT GILDED BLACK CROW + CRIMSON METALLIC "ASCENDED 33" CENTERPIECE */}
       {crowUrl ? (
         <image
+          data-testid="ascended33-crow-emblem"
           href={crowUrl}
-          x="62"
-          y="206"
-          width="516"
-          height="360"
+          x="42"
+          y="198"
+          width="556"
+          height="314"
           preserveAspectRatio="xMidYMid meet"
           opacity={kliphothMode ? 0.92 : 1}
         />
       ) : (
-        <g transform="translate(320, 386)">
+        <g transform="translate(320, 376)">
           <text
             x="0"
-            y="14"
+            y="0"
             textAnchor="middle"
             fontFamily="Cinzel, Georgia, serif"
             fontWeight="900"
-            fontSize="60"
-            letterSpacing="6"
-            fill="#8a1f16"
+            fontSize="52"
+            letterSpacing="4"
+            fill="#b91c1c"
             stroke="#FFD700"
-            strokeWidth="2"
+            strokeWidth="1.5"
           >
-            THIRTY3
+            ASCENDED
+          </text>
+          <text
+            x="0"
+            y="40"
+            textAnchor="middle"
+            fontFamily="Cinzel, Georgia, serif"
+            fontStyle="italic"
+            fontWeight="900"
+            fontSize="36"
+            fill="#dc2626"
+            stroke="#FFD700"
+            strokeWidth="1"
+          >
+            33
           </text>
         </g>
       )}

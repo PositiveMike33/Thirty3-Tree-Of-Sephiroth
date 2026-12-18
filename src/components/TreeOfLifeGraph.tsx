@@ -64,35 +64,36 @@ function getReferenceBeamColor(from: SphereCode, to: SphereCode, kliphothMode: b
 }
 
 /**
- * Compact badge placement per sphere so labels frame the orbs cleanly like the reference
- * screenshot and NEVER cover the Crow's spread wings or the THIRTY3 emblem.
+ * Exact Metatron-network badge placement per sphere so 2-line translucent cards
+ * frame every Sephirah cleanly like the reference screenshots and NEVER cover
+ * the upturned golden wings or the crimson "ASCENDED 33" emblem.
  */
 function getBadgeOffset(code: SphereCode): { dx: number; dy: number } {
   switch (code) {
     case 'KE':
-      return { dx: 78, dy: 0 }; // Right of top emerald orb (like "Reverse 9.9")
+      return { dx: 84, dy: 0 }; // Right of top emerald Kether orb
     case 'BI':
-      return { dx: 0, dy: -36 }; // Above upper-left cyan orb (like "Sophia 9.5")
+      return { dx: 0, dy: -44 }; // Above upper-left Binah orb
     case 'DA':
-      return { dx: 0, dy: -34 }; // Above upper-center azure orb (like "10.0")
+      return { dx: 0, dy: -42 }; // Above upper-center Da'at orb
     case 'CH':
-      return { dx: 0, dy: -36 }; // Above upper-right orange orb (like "HexStrike 9.5")
+      return { dx: 0, dy: -44 }; // Above upper-right Chokhmah orb
     case 'GE':
-      return { dx: 0, dy: -34 }; // Above inner-left gold orb (like "9.5")
+      return { dx: -76, dy: -26 }; // Upper-left of Geburah (clear of upturned left wing)
     case 'CS':
-      return { dx: 0, dy: -34 }; // Above inner-right violet orb (like "9.0")
+      return { dx: 76, dy: -26 }; // Upper-right of Chesed (clear of upturned right wing)
     case 'TI':
-      return { dx: 74, dy: 0 }; // Right of solar heart orb
+      return { dx: 84, dy: 2 }; // Right of solar heart Tiferet orb (clear of "33" & Yesod)
     case 'HO':
-      return { dx: 0, dy: 38 }; // Below lower-left crimson orb (like "Cyber 9.1")
+      return { dx: 0, dy: 44 }; // Below lower-left Hod orb
     case 'NE':
-      return { dx: 0, dy: 38 }; // Below lower-right magenta orb (like "HackerGPT 10.0")
+      return { dx: 0, dy: 44 }; // Below lower-right Netzach orb
     case 'YE':
-      return { dx: 0, dy: 36 }; // Below emerald foundation orb (like "9.5")
+      return { dx: 0, dy: 42 }; // Below foundation Yesod orb
     case 'MA':
-      return { dx: 0, dy: 38 }; // Below blazing green Malkuth orb
+      return { dx: 0, dy: 44 }; // Below blazing green Malkuth orb
     default:
-      return { dx: 0, dy: 36 };
+      return { dx: 0, dy: 42 };
   }
 }
 
@@ -351,6 +352,25 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
                     strokeLinecap="round"
                     className={illuminated ? 'animate-path-pulse' : undefined}
                   />
+                  {/* Luminous Metatron energy pulse node along active paths (matching reference glowing dots) */}
+                  {illuminated && !convergenceMode && (
+                    <g className="pointer-events-none">
+                      <circle
+                        cx={from.x + (to.x - from.x) * 0.36}
+                        cy={from.y + (to.y - from.y) * 0.36}
+                        r="6"
+                        fill={beamColor}
+                        fillOpacity="0.32"
+                      />
+                      <circle
+                        cx={from.x + (to.x - from.x) * 0.36}
+                        cy={from.y + (to.y - from.y) * 0.36}
+                        r="2.6"
+                        fill="#ffffff"
+                        fillOpacity="0.95"
+                      />
+                    </g>
+                  )}
                   {convergenceMode && (
                     <line
                       x1={from.x}
@@ -429,8 +449,11 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
 
               const labelName = kliphothMode ? sphere.kliphahName : sphere.name;
               const badgeOffset = getBadgeOffset(sphere.code);
-              const pillText = `${labelName} ${score.toFixed(1)}`;
-              const pillWidth = Math.max(76, Math.min(126, pillText.length * 6.5 + 18));
+              const metaLine = `${score.toFixed(1)}/10 · ${status}`;
+              const cardWidth = Math.max(
+                94,
+                Math.min(138, Math.max(labelName.length * 7.2, metaLine.length * 5.8) + 20)
+              );
 
               return (
                 <g
@@ -449,18 +472,36 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
                   }}
                   className="cursor-pointer focus:outline-none group"
                 >
+                  {/* Signature Metatron Outer Translucent Concentric Ring around every Sphere (exact reference look) */}
+                  <circle
+                    r={isHiddenDaat ? 40 : 46}
+                    fill="none"
+                    stroke={kliphothMode ? '#ef4444' : '#f2c65e'}
+                    strokeWidth="1.05"
+                    strokeOpacity={isSelected ? 0.52 : 0.24}
+                    className="pointer-events-none"
+                  />
+                  <circle
+                    r={isHiddenDaat ? 33 : 37}
+                    fill="none"
+                    stroke={orbColor}
+                    strokeWidth="0.9"
+                    strokeOpacity={isSelected ? 0.65 : 0.28}
+                    className="pointer-events-none"
+                  />
+
                   {/* Animated Double Golden Focus Halo around the Priority Sphere recommended by Synthesis */}
                   {isPriority && (
                     <g data-testid="priority-gold-halo" className="pointer-events-none">
                       <circle
-                        r="48"
+                        r="50"
                         fill="#FFD700"
                         fillOpacity="0.09"
                         className="animate-gold-pulse"
                       />
                       <g className="animate-gold-orbit">
                         <circle
-                          r="44"
+                          r="45"
                           fill="none"
                           stroke="#FFD700"
                           strokeWidth="2.2"
@@ -479,11 +520,11 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
                     </g>
                   )}
 
-                  {/* Selected Sphere Dashed Luminous Ring (like the reference dashed halo around REA / focus ring around OP) */}
+                  {/* Selected Sphere Dashed Luminous Emerald Ring (matching reference VO/REA focus halo) */}
                   {isSelected && (
                     <>
                       <circle
-                        r="40"
+                        r="41"
                         fill={kliphothMode ? '#ef4444' : '#39FF14'}
                         fillOpacity="0.1"
                       />
@@ -551,15 +592,15 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
                     {sphere.code}
                   </text>
 
-                  {/* Sleek Reference-Style Compact Score Pill */}
+                  {/* Exact Metatron-Style 2-Line Translucent Rounded Card Badge (Name + Score/Status) */}
                   <g transform={`translate(${badgeOffset.dx}, ${badgeOffset.dy})`}>
                     <rect
-                      x={-pillWidth / 2}
-                      y="-10.5"
-                      width={pillWidth}
-                      height="21"
-                      rx="6"
-                      fill="rgba(3, 8, 6, 0.92)"
+                      x={-cardWidth / 2}
+                      y="-15"
+                      width={cardWidth}
+                      height="30"
+                      rx="7"
+                      fill="rgba(3, 9, 7, 0.86)"
                       stroke={
                         isPriority
                           ? '#FFD700'
@@ -569,18 +610,34 @@ export const TreeOfLifeGraph: React.FC<TreeOfLifeGraphProps> = ({
                               : '#39FF14'
                             : orbColor
                       }
-                      strokeWidth={isPriority || isSelected ? 1.4 : 0.95}
-                      strokeOpacity={isPriority || isSelected ? 0.95 : 0.72}
+                      strokeWidth={isPriority || isSelected ? 1.5 : 0.95}
+                      strokeOpacity={isPriority || isSelected ? 0.95 : 0.65}
                     />
                     <text
-                      y="3.5"
+                      y="-2"
                       textAnchor="middle"
                       fontFamily="Outfit, sans-serif"
                       fontWeight="700"
                       fontSize="10.5"
                       fill={isPriority ? '#FFD700' : '#f4f4f5'}
                     >
-                      {pillText}
+                      {labelName}
+                    </text>
+                    <text
+                      y="10"
+                      textAnchor="middle"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontWeight="600"
+                      fontSize="8.5"
+                      fill={
+                        status === 'Activée'
+                          ? '#4ade80'
+                          : status === 'En Éveil'
+                            ? '#facc15'
+                            : '#a1a1aa'
+                      }
+                    >
+                      {metaLine}
                     </text>
                   </g>
                 </g>

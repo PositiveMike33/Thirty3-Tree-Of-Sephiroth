@@ -1,20 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ASCENDING_SPHERE_FREQUENCIES,
+  buildSealedCryptographicExport,
+  classifyBrainwaveBand,
   computeActivatedScoreAfterSeal,
   computeExecutiveSynthesis,
   computePillarBalance,
+  computeStereoChannels,
   countActivatedCoreSpheres,
   createSealedLedgerEntry,
   DAAT_PREREQUISITE_SPHERES,
   formatObsidianJson,
   formatObsidianMarkdown,
   generateIntentionSigil,
+  getSphereFrequencyProfile,
   getSphereStatus,
   isDaatUnlocked,
   isPathIlluminated,
   SACRED_9_POINTS,
   verifyLedgerChain,
+  verifySealedCryptographicExport,
 } from './engine';
 import { createInitialPersistedState, createInitialProgress, PATHS_22 } from '../data/sephirothData';
 
@@ -161,3 +167,77 @@ test('generateIntentionSigil strips diacritics, removes vowels and duplicates, a
   assert.equal(empty.isValid, false);
   assert.equal(empty.strokes.length, 0);
 });
+
+test('dynamic binaural frequency profiles span 33Hz (Malkuth) to 963Hz (Kether) with valid stereo detuning', () => {
+  assert.equal(ASCENDING_SPHERE_FREQUENCIES.length, 11);
+  assert.equal(ASCENDING_SPHERE_FREQUENCIES[0], 'MA');
+  assert.equal(ASCENDING_SPHERE_FREQUENCIES[10], 'KE');
+
+  const malkuth = getSphereFrequencyProfile('MA');
+  const tiferet = getSphereFrequencyProfile('TI');
+  const kether = getSphereFrequencyProfile('KE');
+
+  assert.equal(malkuth.carrierHz, 33);
+  assert.equal(malkuth.brainwaveBand, 'Delta');
+  assert.equal(tiferet.carrierHz, 528);
+  assert.equal(tiferet.brainwaveBand, 'Alpha');
+  assert.equal(kether.carrierHz, 963);
+  assert.equal(kether.brainwaveBand, 'Gamma');
+
+  // Verify strictly ascending carrier frequencies across all 11 spheres
+  for (let i = 1; i < ASCENDING_SPHERE_FREQUENCIES.length; i++) {
+    const prev = getSphereFrequencyProfile(ASCENDING_SPHERE_FREQUENCIES[i - 1]);
+    const curr = getSphereFrequencyProfile(ASCENDING_SPHERE_FREQUENCIES[i]);
+    assert.ok(curr.carrierHz > prev.carrierHz, `${curr.code} (${curr.carrierHz}) should exceed ${prev.code} (${prev.carrierHz})`);
+  }
+
+  // Stereo channel calculations
+  const maStereo = computeStereoChannels(33, 2.5, true);
+  assert.equal(maStereo.leftHz, 31.75);
+  assert.equal(maStereo.rightHz, 34.25);
+  assert.equal(maStereo.effectiveBeatHz, 2.5);
+
+  const keStereo = computeStereoChannels(963, 40, true);
+  assert.equal(keStereo.leftHz, 943);
+  assert.equal(keStereo.rightHz, 983);
+  assert.equal(keStereo.effectiveBeatHz, 40);
+
+  const mono = computeStereoChannels(528, 10, false);
+  assert.equal(mono.leftHz, 528);
+  assert.equal(mono.rightHz, 528);
+  assert.equal(mono.effectiveBeatHz, 0);
+
+  assert.equal(classifyBrainwaveBand(2.5), 'Delta');
+  assert.equal(classifyBrainwaveBand(6.0), 'Theta');
+  assert.equal(classifyBrainwaveBand(10.0), 'Alpha');
+  assert.equal(classifyBrainwaveBand(16.0), 'Beta');
+  assert.equal(classifyBrainwaveBand(40.0), 'Gamma');
+});
+
+test('sealed cryptographic export compiles all scores, SHA-256 hashes, and journal notes with verifiable simulated signature', async () => {
+  const state = createInitialPersistedState();
+  const bundle = await buildSealedCryptographicExport(state, '2026-12-18T12:00:00.000Z');
+
+  assert.equal(bundle.payload.schema, 'thirty3.sephiroth.crypto-seal.v2');
+  assert.equal(bundle.payload.treeOfLife.spheres.length, 11);
+  assert.equal(bundle.payload.validatedSha256Ledger.length, state.ledger.length);
+  assert.equal(bundle.payload.journalNotes.pardesEntries.length, state.pardesEntries.length);
+  assert.ok(bundle.payload.journalNotes.tikkounReflections.length >= 1);
+  assert.equal(bundle.digitalSignature.simulated, true);
+  assert.equal(bundle.digitalSignature.payloadSha256.length, 64);
+  assert.equal(bundle.digitalSignature.signatureHex.length, 128);
+
+  const verified = await verifySealedCryptographicExport(bundle);
+  assert.equal(verified.valid, true);
+  assert.equal(verified.payloadDigestMatches, true);
+  assert.equal(verified.signatureMatches, true);
+  assert.equal(verified.ledgerValid, true);
+
+  // Tampering with a score must break verification
+  const tamperedBundle = structuredClone(bundle);
+  tamperedBundle.payload.treeOfLife.spheres[0].score = 10.0;
+  const tamperedCheck = await verifySealedCryptographicExport(tamperedBundle);
+  assert.equal(tamperedCheck.valid, false);
+  assert.equal(tamperedCheck.payloadDigestMatches, false);
+});
+

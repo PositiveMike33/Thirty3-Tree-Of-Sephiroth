@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  AudioWaveform,
   Bot,
   Check,
   CheckCircle2,
@@ -8,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   FileText,
+  Headphones,
   Pause,
   Play,
   RotateCcw,
@@ -19,9 +21,16 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ExecutiveSynthesis, getSphereStatus, isDaatUnlocked } from '../core/engine';
+import {
+  computeStereoChannels,
+  ExecutiveSynthesis,
+  getSphereFrequencyProfile,
+  getSphereStatus,
+  isDaatUnlocked,
+} from '../core/engine';
 import { SEPHIROTH_MAP, SPHERE_ORDER } from '../data/sephirothData';
 import {
+  AudioSettings,
   LedgerEntry,
   PillarBalance,
   SphereCode,
@@ -39,6 +48,9 @@ interface RightInspectorProps {
   pillarBalance: PillarBalance;
   ledger: LedgerEntry[];
   kliphothMode: boolean;
+  audioSettings: AudioSettings;
+  onUpdateAudio: (patch: Partial<AudioSettings>) => void;
+  onOpenFrequencies: () => void;
   onToggleChallenge: (code: SphereCode) => void;
   onMarkSomaticComplete: (code: SphereCode) => void;
   onSealSphere: (code: SphereCode, reflection: string) => Promise<LedgerEntry>;
@@ -66,6 +78,9 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   pillarBalance,
   ledger,
   kliphothMode,
+  audioSettings,
+  onUpdateAudio,
+  onOpenFrequencies,
   onToggleChallenge,
   onMarkSomaticComplete,
   onSealSphere,
@@ -79,11 +94,17 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
   const [isValidatingBatch, setIsValidatingBatch] = useState(false);
   const [batchSealStatus, setBatchSealStatus] = useState<string | null>(null);
 
-  // Somatic countdown timer
+  // Somatic countdown timer & dynamic binaural profile
   const def = SEPHIROTH_MAP[selectedSphere];
   const prog = progress[selectedSphere];
   const status = getSphereStatus(selectedSphere, progress, pillarBalance);
   const daatOpen = isDaatUnlocked(progress);
+  const freqProfile = getSphereFrequencyProfile(selectedSphere);
+  const stereoChannels = computeStereoChannels(
+    audioSettings.autoSyncSphere ? freqProfile.carrierHz : audioSettings.frequency,
+    audioSettings.autoSyncSphere ? freqProfile.binauralBeatHz : audioSettings.binauralBeatHz,
+    audioSettings.binauralEnabled
+  );
 
   const [timerSec, setTimerSec] = useState(def.somaticDurationSec);
   const [timerRunning, setTimerRunning] = useState(false);
@@ -587,6 +608,69 @@ export const RightInspector: React.FC<RightInspectorProps> = ({
                 <span className="px-2 py-0.5 rounded border border-zinc-700 bg-zinc-900/90 text-zinc-300 tabular-nums">
                   Quêtes {prog.questsCompleted}/3
                 </span>
+              </div>
+
+              {/* Dynamic Binaural Resonance Strip synced to Active Sphere */}
+              <div
+                data-testid="inspector-binaural-strip"
+                className="mt-1.5 rounded-md border border-purple-500/35 bg-[#0a0612]/90 px-2.5 py-2 space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={onOpenFrequencies}
+                    className="flex items-center gap-1.5 text-[11px] font-mono text-purple-200 hover:text-[#FFD700] transition-colors text-left min-w-0"
+                    title="Ouvrir la console binaurale complète (33Hz→963Hz)"
+                  >
+                    <AudioWaveform className="w-3.5 h-3.5 text-[#39FF14] shrink-0" />
+                    <span className="font-bold text-[#FFD700] tabular-nums">
+                      {freqProfile.carrierHz} Hz
+                    </span>
+                    <span className="text-zinc-500">·</span>
+                    <span className="text-purple-300 tabular-nums truncate">
+                      Δ{freqProfile.binauralBeatHz.toFixed(1)} Hz ({freqProfile.brainwaveBand})
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateAudio({
+                        isPlaying: !audioSettings.isPlaying,
+                        autoSyncSphere: true,
+                        activeSphereCode: selectedSphere,
+                        binauralEnabled: true,
+                      })
+                    }
+                    aria-label={
+                      audioSettings.isPlaying
+                        ? `Mettre en pause la résonance binaurale ${def.name}`
+                        : `Écouter la résonance binaurale ${def.name} (${freqProfile.carrierHz} Hz)`
+                    }
+                    className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold inline-flex items-center gap-1 shrink-0 transition-colors ${
+                      audioSettings.isPlaying
+                        ? 'bg-[#39FF14] text-black'
+                        : 'border border-purple-400/60 bg-purple-950/50 text-purple-200 hover:border-[#39FF14] hover:text-[#39FF14]'
+                    }`}
+                  >
+                    {audioSettings.isPlaying ? (
+                      <Pause className="w-3 h-3" />
+                    ) : (
+                      <Play className="w-3 h-3" />
+                    )}
+                    {audioSettings.isPlaying ? 'Actif' : 'Écouter'}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 tabular-nums">
+                  <span className="inline-flex items-center gap-1">
+                    <Headphones className="w-3 h-3 text-purple-400" />
+                    G {stereoChannels.leftHz.toFixed(1)} Hz / D {stereoChannels.rightHz.toFixed(1)} Hz
+                  </span>
+                  <span className="text-[#39FF14]/85">
+                    {audioSettings.autoSyncSphere ? 'Auto-Sync Sphère' : 'Manuel'}
+                  </span>
+                </div>
               </div>
 
               {def.isHidden && !daatOpen && (

@@ -1,22 +1,41 @@
 import { AudioSettings } from '../types/sephiroth';
+import { computeStereoChannels } from './engine';
 
 class SacredAudioEngine {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private filter: BiquadFilterNode | null = null;
   private oscLeft: OscillatorNode | null = null;
   private oscRight: OscillatorNode | null = null;
   private oscHarmonic: OscillatorNode | null = null;
+  private harmonicGain: GainNode | null = null;
+  private panL: StereoPannerNode | null = null;
+  private panR: StereoPannerNode | null = null;
   private analyser: AnalyserNode | null = null;
   private isRunning = false;
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
     if (!this.ctx) {
       this.ctx = new AudioCtx();
     }
     return this.ctx;
+  }
+
+  private computeHarmonicProfile(carrierHz: number): { freq: number; gain: number } {
+    if (carrierHz <= 60) {
+      // Sub-bass (33 Hz Malkuth): add warm 3rd harmonic so laptop speakers remain audible
+      return { freq: carrierHz * 3, gain: 0.22 };
+    }
+    if (carrierHz >= 700) {
+      // High Solfeggio (741-963 Hz): add gentle sub-octave warmth for lush meditation tone
+      return { freq: carrierHz * 0.5, gain: 0.1 };
+    }
+    return { freq: carrierHz * 1.5, gain: 0.06 };
   }
 
   public start(settings: AudioSettings): boolean {
@@ -29,11 +48,19 @@ class SacredAudioEngine {
 
     this.stopImmediate();
 
+    const now = ctx.currentTime;
+    const channels = computeStereoChannels(
+      settings.frequency,
+      settings.binauralBeatHz,
+      settings.binauralEnabled
+    );
+    const harmonic = this.computeHarmonicProfile(settings.frequency);
+
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    masterGain.gain.setValueAtTime(0.0001, now);
     masterGain.gain.exponentialRampToValueAtTime(
       Math.max(0.001, settings.volume * 0.22),
-      ctx.currentTime + 0.35
+      now + 0.32
     );
 
     const analyser = ctx.createAnalyser();
@@ -41,33 +68,31 @@ class SacredAudioEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1400, ctx.currentTime);
+    filter.frequency.setValueAtTime(Math.max(1800, settings.frequency * 2.6), now);
 
     const oscLeft = ctx.createOscillator();
     oscLeft.type = 'sine';
-    oscLeft.frequency.setValueAtTime(settings.frequency, ctx.currentTime);
+    oscLeft.frequency.setValueAtTime(channels.leftHz, now);
 
     const oscRight = ctx.createOscillator();
     oscRight.type = 'sine';
-    const rightFreq = settings.binauralEnabled
-      ? settings.frequency + settings.binauralBeatHz
-      : settings.frequency;
-    oscRight.frequency.setValueAtTime(rightFreq, ctx.currentTime);
+    oscRight.frequency.setValueAtTime(channels.rightHz, now);
 
-    // Subtle fifth/octave overtone so 33 Hz stays audible on laptop speakers
     const oscHarmonic = ctx.createOscillator();
     oscHarmonic.type = 'triangle';
-    const harmonicFreq = settings.frequency === 33 ? 99 : settings.frequency * 1.5;
-    oscHarmonic.frequency.setValueAtTime(harmonicFreq, ctx.currentTime);
+    oscHarmonic.frequency.setValueAtTime(harmonic.freq, now);
 
     const harmonicGain = ctx.createGain();
-    harmonicGain.gain.setValueAtTime(settings.frequency === 33 ? 0.24 : 0.08, ctx.currentTime);
+    harmonicGain.gain.setValueAtTime(harmonic.gain, now);
+
+    let panL: StereoPannerNode | null = null;
+    let panR: StereoPannerNode | null = null;
 
     if (typeof ctx.createStereoPanner === 'function') {
-      const panL = ctx.createStereoPanner();
-      panL.pan.setValueAtTime(settings.binauralEnabled ? -0.85 : 0, ctx.currentTime);
-      const panR = ctx.createStereoPanner();
-      panR.pan.setValueAtTime(settings.binauralEnabled ? 0.85 : 0, ctx.currentTime);
+      panL = ctx.createStereoPanner();
+      panL.pan.setValueAtTime(settings.binauralEnabled ? -0.92 : 0, now);
+      panR = ctx.createStereoPanner();
+      panR.pan.setValueAtTime(settings.binauralEnabled ? 0.92 : 0, now);
 
       oscLeft.connect(panL);
       panL.connect(filter);
@@ -90,9 +115,13 @@ class SacredAudioEngine {
     oscHarmonic.start();
 
     this.masterGain = masterGain;
+    this.filter = filter;
     this.oscLeft = oscLeft;
     this.oscRight = oscRight;
     this.oscHarmonic = oscHarmonic;
+    this.harmonicGain = harmonicGain;
+    this.panL = panL;
+    this.panR = panR;
     this.analyser = analyser;
     this.isRunning = true;
     return true;
@@ -103,19 +132,33 @@ class SacredAudioEngine {
       this.stop();
       return;
     }
-    if (!this.isRunning || !this.ctx || !this.oscLeft || !this.oscRight || !this.masterGain || !this.oscHarmonic) {
+    if (
+      !this.isRunning ||
+      !this.ctx ||
+      !this.oscLeft ||
+      !this.oscRight ||
+      !this.masterGain ||
+      !this.oscHarmonic
+    ) {
       this.start(settings);
       return;
     }
 
     const now = this.ctx.currentTime;
-    this.oscLeft.frequency.setTargetAtTime(settings.frequency, now, 0.08);
-    const rightFreq = settings.binauralEnabled
-      ? settings.frequency + settings.binauralBeatHz
-      : settings.frequency;
-    this.oscRight.frequency.setTargetAtTime(rightFreq, now, 0.08);
-    const harmonicFreq = settings.frequency === 33 ? 99 : settings.frequency * 1.5;
-    this.oscHarmonic.frequency.setTargetAtTime(harmonicFreq, now, 0.08);
+    const channels = computeStereoChannels(
+      settings.frequency,
+      settings.binauralBeatHz,
+      settings.binauralEnabled
+    );
+    const harmonic = this.computeHarmonicProfile(settings.frequency);
+
+    this.oscLeft.frequency.setTargetAtTime(channels.leftHz, now, 0.09);
+    this.oscRight.frequency.setTargetAtTime(channels.rightHz, now, 0.09);
+    this.oscHarmonic.frequency.setTargetAtTime(harmonic.freq, now, 0.09);
+    this.harmonicGain?.gain.setTargetAtTime(harmonic.gain, now, 0.09);
+    this.filter?.frequency.setTargetAtTime(Math.max(1800, settings.frequency * 2.6), now, 0.09);
+    this.panL?.pan.setTargetAtTime(settings.binauralEnabled ? -0.92 : 0, now, 0.06);
+    this.panR?.pan.setTargetAtTime(settings.binauralEnabled ? 0.92 : 0, now, 0.06);
     this.masterGain.gain.setTargetAtTime(Math.max(0.001, settings.volume * 0.22), now, 0.06);
   }
 
@@ -135,6 +178,10 @@ class SacredAudioEngine {
       this.oscLeft = null;
       this.oscRight = null;
       this.oscHarmonic = null;
+      this.harmonicGain = null;
+      this.filter = null;
+      this.panL = null;
+      this.panR = null;
       this.isRunning = false;
       setTimeout(() => {
         try {
@@ -161,6 +208,10 @@ class SacredAudioEngine {
     this.oscLeft = null;
     this.oscRight = null;
     this.oscHarmonic = null;
+    this.harmonicGain = null;
+    this.filter = null;
+    this.panL = null;
+    this.panR = null;
     this.isRunning = false;
   }
 
@@ -172,3 +223,4 @@ class SacredAudioEngine {
 }
 
 export const sacredAudioEngine = new SacredAudioEngine();
+

@@ -13,6 +13,9 @@ import {
   Flame,
   GitBranch,
   Headphones,
+  KeyRound,
+  Link2,
+  Lock,
   Pause,
   Play,
   RotateCcw,
@@ -25,14 +28,20 @@ import {
 } from 'lucide-react';
 import { sacredAudioEngine } from '../core/audioEngine';
 import {
+  ASCENDING_SPHERE_FREQUENCIES,
+  buildSealedCryptographicExport,
+  classifyBrainwaveBand,
+  computeStereoChannels,
   countActivatedCoreSpheres,
   countDaatPrerequisitesMet,
   formatObsidianJson,
   formatObsidianMarkdown,
+  getSphereFrequencyProfile,
   getSphereStatus,
   isDaatUnlocked,
   isPathIlluminated,
   verifyLedgerChain,
+  verifySealedCryptographicExport,
 } from '../core/engine';
 import { estimateStorageBytes } from '../core/storage';
 import {
@@ -44,10 +53,10 @@ import {
 } from '../data/sephirothData';
 import {
   AudioSettings,
-  FrequencyHz,
   PardesEntry,
   PersistedAppState,
   PillarBalance,
+  SealedCryptoBundle,
   SphereCode,
   SphereProgress,
 } from '../types/sephiroth';
@@ -725,16 +734,27 @@ export const KabbalahLibraryView: React.FC = () => {
 };
 
 /* =========================================================================
-   7. FRÉQUENCES & SOMATIQUE (Web Audio API + Oscilloscope + Respiration)
+   7. FRÉQUENCES BINAURALES DYNAMIQUES (33 Hz MALKUTH → 963 Hz KETHER) & SOMATIQUE
    ========================================================================= */
 export const FrequenciesSomaticView: React.FC<{
+  selectedSphere: SphereCode;
+  onSelectSphere: (code: SphereCode) => void;
   audioSettings: AudioSettings;
   onUpdateAudio: (patch: Partial<AudioSettings>) => void;
-}> = ({ audioSettings, onUpdateAudio }) => {
+}> = ({ selectedSphere, onSelectSphere, audioSettings, onUpdateAudio }) => {
   const waveRef = useRef<HTMLCanvasElement | null>(null);
   const [breathMode, setBreathMode] = useState<'coherence' | 'ancrage'>('coherence');
   const [breathRunning, setBreathRunning] = useState(false);
   const [breathPhase, setBreathPhase] = useState('Prêt');
+
+  const activeDef = SEPHIROTH_MAP[selectedSphere];
+  const activeProfile = getSphereFrequencyProfile(selectedSphere);
+  const channels = computeStereoChannels(
+    audioSettings.frequency,
+    audioSettings.binauralBeatHz,
+    audioSettings.binauralEnabled
+  );
+  const activeBand = classifyBrainwaveBand(audioSettings.binauralBeatHz);
 
   useEffect(() => {
     const canvas = waveRef.current;
@@ -753,12 +773,15 @@ export const FrequenciesSomaticView: React.FC<{
       ctx.fillRect(0, 0, w, h);
 
       ctx.strokeStyle = 'rgba(57, 255, 20, 0.14)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(0, h / 2);
       ctx.lineTo(w, h / 2);
       ctx.stroke();
 
       const live = sacredAudioEngine.getWaveformData(buffer);
+
+      // Left / primary channel wave
       ctx.strokeStyle = audioSettings.isPlaying ? '#39FF14' : '#D48A3B';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -770,20 +793,37 @@ export const FrequenciesSomaticView: React.FC<{
           else ctx.lineTo(x, y);
         }
       } else {
-        phase += 0.04;
+        const freqScale = 0.06 + (audioSettings.frequency / 963) * 0.22;
+        phase += 0.035 + (audioSettings.binauralBeatHz / 40) * 0.05;
         for (let i = 0; i < 120; i++) {
           const x = (i / 119) * w;
-          const y = h / 2 + Math.sin(i * 0.12 + phase) * 14;
+          const y = h / 2 + Math.sin(i * freqScale + phase) * 18;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
       }
       ctx.stroke();
+
+      // Secondary stereo binaural beat envelope overlay
+      if (audioSettings.binauralEnabled) {
+        const beatScale = 0.06 + ((audioSettings.frequency + audioSettings.binauralBeatHz * 4) / 963) * 0.22;
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < 120; i++) {
+          const x = (i / 119) * w;
+          const y = h / 2 + Math.sin(i * beatScale + phase * 1.15 + 0.9) * 14;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [audioSettings.isPlaying]);
+  }, [audioSettings.isPlaying, audioSettings.frequency, audioSettings.binauralBeatHz, audioSettings.binauralEnabled]);
 
   useEffect(() => {
     if (!breathRunning) {
@@ -791,7 +831,7 @@ export const FrequenciesSomaticView: React.FC<{
       return;
     }
     let tick = 0;
-    const cycle = breathMode === 'coherence' ? 10 : 14; // 5-5 vs 4-4-6
+    const cycle = breathMode === 'coherence' ? 10 : 14;
     const update = () => {
       const t = tick % cycle;
       if (breathMode === 'coherence') {
@@ -808,105 +848,240 @@ export const FrequenciesSomaticView: React.FC<{
     return () => window.clearInterval(id);
   }, [breathRunning, breathMode]);
 
-  const freqs: Array<{ hz: FrequencyHz; label: string; role: string }> = [
-    { hz: 33, label: '33 Hz', role: 'Résonance THIRTY3 · Ancrage profond & colonne' },
-    { hz: 144, label: '144 Hz', role: 'Harmonique de géométrie sacrée & clarté mentale' },
-    { hz: 432, label: '432 Hz', role: 'Accordage naturel · Apaisement cardiaque (Tiferet)' },
-    { hz: 528, label: '528 Hz', role: 'Fréquence Solfeggio · Réparation & Tikkoun' },
-  ];
-
   return (
     <div className="h-full overflow-y-auto px-4 py-3 space-y-4">
-      <div className="border-b border-[#39FF14]/25 pb-2.5">
-        <h2 className="text-lg font-bold font-display gold-title-glow flex items-center gap-2">
-          <AudioWaveform className="w-5 h-5 text-[#39FF14]" />
-          Console Fréquences Web Audio API &amp; Guide Somatique
-        </h2>
-        <p className="text-xs text-[#D48A3B]">
-          Synthèse pure en temps réel (oscillateurs sinusoïdaux + harmoniques + battements binauraux stéréo).
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#39FF14]/25 pb-2.5">
+        <div>
+          <h2 className="text-lg font-bold font-display gold-title-glow flex items-center gap-2">
+            <AudioWaveform className="w-5 h-5 text-[#39FF14]" />
+            Générateur Binaural Dynamique (33 Hz Malkuth → 963 Hz Kether)
+          </h2>
+          <p className="text-xs text-[#D48A3B]">
+            Ajuste automatiquement la porteuse et le battement stéréo selon la sphère active sélectionnée dans l&apos;Inspecteur.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateAudio({
+              autoSyncSphere: !audioSettings.autoSyncSphere,
+              activeSphereCode: selectedSphere,
+            })
+          }
+          aria-pressed={audioSettings.autoSyncSphere}
+          className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border flex items-center gap-1.5 transition-colors ${
+            audioSettings.autoSyncSphere
+              ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
+              : 'border-zinc-700 bg-black text-zinc-400 hover:text-zinc-200'
+          }`}
+        >
+          <Link2 className="w-3.5 h-3.5" />
+          Auto-Sync Inspecteur : {audioSettings.autoSyncSphere ? 'ACTIF' : 'MANUEL'}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="cockpit-glass rounded-xl border border-[#39FF14]/35 p-4 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-widest text-[#FFD700]">
-              Oscillateur Sacré ({audioSettings.frequency} Hz)
-            </h3>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        {/* Main Binaural Console */}
+        <div className="xl:col-span-8 cockpit-glass rounded-xl border border-[#39FF14]/35 p-4 space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="w-3 h-3 rounded-full shrink-0"
+                style={{ backgroundColor: activeDef.color }}
+              />
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-widest text-[#FFD700]">
+                  Sphère Active : {activeDef.name} ({selectedSphere}) · {audioSettings.frequency} Hz
+                </h3>
+                <p className="text-[11px] text-zinc-400">{activeProfile.intention}</p>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => onUpdateAudio({ isPlaying: !audioSettings.isPlaying })}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
                 audioSettings.isPlaying
                   ? 'bg-[#39FF14] text-black'
                   : 'border border-[#39FF14] text-[#39FF14] hover:bg-[#39FF14]/15'
               }`}
             >
               {audioSettings.isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {audioSettings.isPlaying ? 'Stop' : 'Activer Audio'}
+              {audioSettings.isPlaying ? 'Arrêter Synthèse' : 'Activer Audio Binaural'}
             </button>
+          </div>
+
+          {/* Live Telemetry Readout (Left / Carrier / Right / Brainwave Band) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
+            <div className="rounded-lg border border-zinc-800 bg-black/80 p-2">
+              <div className="text-[10px] text-zinc-500">OREILLE GAUCHE</div>
+              <div
+                data-testid="binaural-left-hz"
+                className="text-sm font-bold text-[#39FF14] tabular-nums"
+              >
+                {channels.leftHz.toFixed(1)} Hz
+              </div>
+            </div>
+            <div className="rounded-lg border border-[#FFD700]/45 bg-[#120d05]/90 p-2">
+              <div className="text-[10px] text-[#D48A3B]">PORTEUSE CENTRALE</div>
+              <div
+                data-testid="binaural-carrier-hz"
+                className="text-sm font-bold text-[#FFD700] tabular-nums"
+              >
+                {audioSettings.frequency} Hz
+              </div>
+            </div>
+            <div className="rounded-lg border border-zinc-800 bg-black/80 p-2">
+              <div className="text-[10px] text-zinc-500">OREILLE DROITE</div>
+              <div
+                data-testid="binaural-right-hz"
+                className="text-sm font-bold text-purple-300 tabular-nums"
+              >
+                {channels.rightHz.toFixed(1)} Hz
+              </div>
+            </div>
+            <div className="rounded-lg border border-purple-500/40 bg-purple-950/30 p-2">
+              <div className="text-[10px] text-purple-300">BATTEMENT · ONDE</div>
+              <div
+                data-testid="binaural-beat-band"
+                className="text-sm font-bold text-white tabular-nums"
+              >
+                Δ{audioSettings.binauralEnabled ? audioSettings.binauralBeatHz.toFixed(1) : '0.0'} Hz · {activeBand}
+              </div>
+            </div>
           </div>
 
           <canvas
             ref={waveRef}
-            width={420}
-            height={90}
-            className="w-full h-24 rounded-lg border border-zinc-800"
+            width={560}
+            height={88}
+            className="w-full h-22 rounded-lg border border-zinc-800"
           />
 
-          <div className="grid grid-cols-2 gap-2">
-            {freqs.map((f) => (
-              <button
-                key={f.hz}
-                type="button"
-                onClick={() => onUpdateAudio({ frequency: f.hz })}
-                className={`p-2.5 rounded-lg border text-left transition-colors ${
-                  audioSettings.frequency === f.hz
-                    ? 'border-[#FFD700] bg-[#D48A3B]/20 text-white'
-                    : 'border-zinc-800 bg-black/70 text-zinc-400 hover:border-zinc-600'
-                }`}
-              >
-                <div className="font-mono text-sm font-bold text-[#FFD700]">{f.label}</div>
-                <div className="text-[11px] text-zinc-300 mt-0.5">{f.role}</div>
-              </button>
-            ))}
+          {/* Manual Fine-Tuning Controls */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800 text-xs">
+            <div className="space-y-1">
+              <div className="flex justify-between text-[11px] text-zinc-400">
+                <span>Porteuse manuelle (33 Hz → 963 Hz)</span>
+                <span className="font-mono text-[#FFD700] tabular-nums">{audioSettings.frequency} Hz</span>
+              </div>
+              <input
+                type="range"
+                aria-label="Fréquence porteuse de 33 Hz à 963 Hz"
+                min={33}
+                max={963}
+                step={1}
+                value={audioSettings.frequency}
+                onChange={(e) =>
+                  onUpdateAudio({
+                    autoSyncSphere: false,
+                    frequency: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-[#FFD700]"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                <label className="flex items-center gap-1.5 cursor-pointer text-zinc-200">
+                  <input
+                    type="checkbox"
+                    checked={audioSettings.binauralEnabled}
+                    onChange={(e) => onUpdateAudio({ binauralEnabled: e.target.checked })}
+                    className="accent-purple-400 w-3.5 h-3.5"
+                  />
+                  <Headphones className="w-3.5 h-3.5 text-purple-400" />
+                  <span>Battement binaural (0.5 → 40 Hz)</span>
+                </label>
+                <span className="font-mono text-purple-300 tabular-nums">
+                  {audioSettings.binauralBeatHz.toFixed(1)} Hz ({activeBand})
+                </span>
+              </div>
+              <input
+                type="range"
+                aria-label="Fréquence de battement binaural de 0.5 Hz à 40 Hz"
+                min={0.5}
+                max={40}
+                step={0.5}
+                disabled={!audioSettings.binauralEnabled}
+                value={audioSettings.binauralBeatHz}
+                onChange={(e) =>
+                  onUpdateAudio({
+                    autoSyncSphere: false,
+                    binauralBeatHz: Number(e.target.value),
+                  })
+                }
+                className="w-full accent-purple-400 disabled:opacity-40"
+              />
+            </div>
           </div>
 
-          <div className="space-y-2 pt-2 border-t border-zinc-800 text-xs">
-            <label className="flex items-center justify-between cursor-pointer">
-              <span className="flex items-center gap-1.5 text-zinc-200">
-                <Headphones className="w-3.5 h-3.5 text-purple-400" />
-                Battements binauraux stéréo (+{audioSettings.binauralBeatHz} Hz)
+          {/* 11-Sphere Ascending Frequency Matrix (33Hz Malkuth -> 963Hz Kether) */}
+          <div className="space-y-2 pt-2 border-t border-zinc-800">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-widest text-[#FFD700]">
+                Échelle Ascensionnelle des 11 Sphères (33 Hz → 963 Hz)
               </span>
-              <input
-                type="checkbox"
-                checked={audioSettings.binauralEnabled}
-                onChange={(e) => onUpdateAudio({ binauralEnabled: e.target.checked })}
-                className="accent-purple-400 w-4 h-4"
-              />
-            </label>
-            {audioSettings.binauralEnabled && (
-              <div>
-                <div className="flex justify-between text-[11px] text-zinc-400">
-                  <span>Décalage binaural (Theta 4Hz → Alpha 12Hz)</span>
-                  <span className="font-mono text-purple-300">{audioSettings.binauralBeatHz} Hz</span>
-                </div>
-                <input
-                  type="range"
-                  min={4}
-                  max={12}
-                  step={0.5}
-                  value={audioSettings.binauralBeatHz}
-                  onChange={(e) => onUpdateAudio({ binauralBeatHz: Number(e.target.value) })}
-                  className="w-full accent-purple-400"
-                />
-              </div>
-            )}
+              <span className="text-[10px] font-mono text-zinc-400">
+                Cliquer une sphère synchronise l&apos;Inspecteur &amp; le générateur
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+              {ASCENDING_SPHERE_FREQUENCIES.map((code) => {
+                const def = SEPHIROTH_MAP[code];
+                const profile = getSphereFrequencyProfile(code);
+                const isSelected = selectedSphere === code;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => {
+                      onSelectSphere(code);
+                      onUpdateAudio({
+                        autoSyncSphere: true,
+                        activeSphereCode: code,
+                        frequency: profile.carrierHz,
+                        binauralBeatHz: profile.binauralBeatHz,
+                      });
+                    }}
+                    className={`p-2 rounded-lg border text-left transition-colors ${
+                      isSelected
+                        ? 'border-[#39FF14] bg-[#39FF14]/12 text-white'
+                        : 'border-zinc-800 bg-black/75 text-zinc-300 hover:border-[#FFD700]/60'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: def.color }}
+                        />
+                        {def.name}
+                      </span>
+                      <span className="text-[10px] font-mono text-zinc-500">{code}</span>
+                    </div>
+                    <div className="mt-1 flex items-baseline justify-between font-mono">
+                      <span className="text-sm font-bold text-[#FFD700] tabular-nums">
+                        {profile.carrierHz} Hz
+                      </span>
+                      <span className="text-[10px] text-purple-300 tabular-nums">
+                        Δ{profile.binauralBeatHz} Hz
+                      </span>
+                    </div>
+                    <div className="text-[10px] text-zinc-400 truncate mt-0.5">
+                      {profile.stateLabel}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
         {/* Somatic Breathing Guide */}
-        <div className="cockpit-glass rounded-xl border border-[#D48A3B]/40 p-4 space-y-3 flex flex-col justify-between">
+        <div className="xl:col-span-4 cockpit-glass rounded-xl border border-[#D48A3B]/40 p-4 space-y-3 flex flex-col justify-between">
           <div className="space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-widest text-[#FFD700]">
               Métronome Somatique Anti-Fuite Mentale
@@ -921,7 +1096,7 @@ export const FrequenciesSomaticView: React.FC<{
                     : 'border-zinc-800 bg-black text-zinc-400'
                 }`}
               >
-                Cohérence Cardiaque (5-5)
+                Cohérence (5-5)
               </button>
               <button
                 type="button"
@@ -932,12 +1107,19 @@ export const FrequenciesSomaticView: React.FC<{
                     : 'border-zinc-800 bg-black text-zinc-400'
                 }`}
               >
-                Ancrage Malkuth (4-4-6)
+                Malkuth (4-4-6)
               </button>
+            </div>
+
+            <div className="rounded-lg border border-zinc-800 bg-black/65 p-2.5 text-[11px] text-zinc-300 space-y-1">
+              <div className="font-mono text-[10px] text-[#39FF14] uppercase">
+                Exercice lié · {activeDef.name} ({activeDef.anchor})
+              </div>
+              <p>{activeDef.somaticExercise}</p>
             </div>
           </div>
 
-          <div className="my-4 flex flex-col items-center justify-center py-6 rounded-xl border border-zinc-800 bg-black/70">
+          <div className="my-3 flex flex-col items-center justify-center py-5 rounded-xl border border-zinc-800 bg-black/70">
             <div
               className={`w-28 h-28 rounded-full border-2 flex items-center justify-center transition-transform duration-1000 ${
                 breathRunning && breathPhase.startsWith('Inspiration')
@@ -965,16 +1147,48 @@ export const FrequenciesSomaticView: React.FC<{
 };
 
 /* =========================================================================
-   8. UTILITAIRE EXPORT OBSIDIAN (.md / .json) — Réutilisable en page & modal
+   8. MODULE EXPORT CRYPTOGRAPHIQUE SCELLÉ & OBSIDIAN (.signed.json / .md / .json)
    ========================================================================= */
 export const ObsidianExportUtility: React.FC<{
   state: PersistedAppState;
 }> = ({ state }) => {
-  const [format, setFormat] = useState<'markdown' | 'json'>('markdown');
+  const [format, setFormat] = useState<'sealed-crypto' | 'markdown' | 'json'>('sealed-crypto');
   const [copied, setCopied] = useState(false);
+  const [sealedBundle, setSealedBundle] = useState<SealedCryptoBundle | null>(null);
+  const [verifyState, setVerifyState] = useState<{
+    checked: boolean;
+    valid: boolean;
+    message: string;
+  } | null>(null);
 
-  const output = format === 'markdown' ? formatObsidianMarkdown(state) : formatObsidianJson(state);
+  useEffect(() => {
+    let active = true;
+    setVerifyState(null);
+    void buildSealedCryptographicExport(state).then((bundle) => {
+      if (active) {
+        setSealedBundle(bundle);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [state]);
+
+  const sealedJsonText = sealedBundle
+    ? JSON.stringify(sealedBundle, null, 2)
+    : 'Calcul du sceau SHA-256 et de la signature numérique simulée…';
+
+  const output =
+    format === 'sealed-crypto'
+      ? sealedJsonText
+      : format === 'markdown'
+        ? formatObsidianMarkdown(state)
+        : formatObsidianJson(state);
+
   const today = new Date().toISOString().slice(0, 10);
+  const tikkounCount = state.ledger.filter(
+    (entry) => Boolean(entry.reflection && entry.reflection.trim().length > 0)
+  ).length;
 
   const handleCopy = async () => {
     try {
@@ -986,22 +1200,48 @@ export const ObsidianExportUtility: React.FC<{
     }
   };
 
+  const handleVerifySignature = async () => {
+    if (!sealedBundle) return;
+    const res = await verifySealedCryptographicExport(sealedBundle);
+    setVerifyState({
+      checked: true,
+      valid: res.valid,
+      message: res.valid
+        ? `Signature numérique simulée & condensat SHA-256 vérifiés — Intégrité 100% (${sealedBundle.payload.integrityAudit.checkedBlocks} blocs validés).`
+        : res.reason ?? 'Échec de vérification cryptographique.',
+    });
+  };
+
   return (
-    <div className="cockpit-glass rounded-xl border border-[#39FF14]/40 p-4 space-y-3">
+    <div className="cockpit-glass rounded-xl border border-[#39FF14]/45 p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2 pr-10">
         <div>
           <h3 className="text-sm font-bold text-[#FFD700] font-display flex items-center gap-2">
-            <Download className="w-4 h-4 text-[#39FF14]" />
-            Export Obsidian — Accomplissements, Preuves SHA-256 &amp; Journaux
+            <Lock className="w-4 h-4 text-[#39FF14]" />
+            Module d&apos;Exportation Cryptographique &amp; Obsidian
           </h3>
           <p className="text-xs text-zinc-400">
-            Compile automatiquement les sphères débloquées ({countActivatedCoreSpheres(state.progress)}/10),{' '}
-            {state.ledger.length} empreinte{state.ledger.length > 1 ? 's' : ''} SHA-256 et{' '}
-            {state.pardesEntries.length} note{state.pardesEntries.length > 1 ? 's' : ''} PaRDeS/Tikkoun.
+            Compile les 11 scores de l&apos;Arbre ({countActivatedCoreSpheres(state.progress)}/10 activées),{' '}
+            {state.ledger.length} hash{state.ledger.length > 1 ? 's' : ''} SHA-256 validés et{' '}
+            {state.pardesEntries.length} note{state.pardesEntries.length > 1 ? 's' : ''} PaRDeS + {tikkounCount} Tikkoun.
           </p>
         </div>
 
-        <div className="flex items-center gap-1" role="tablist" aria-label="Format d'export Obsidian">
+        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Format d'exportation">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={format === 'sealed-crypto'}
+            onClick={() => setFormat('sealed-crypto')}
+            className={`px-2.5 py-1 rounded text-xs font-mono border flex items-center gap-1.5 ${
+              format === 'sealed-crypto'
+                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14] font-bold'
+                : 'border-zinc-700 bg-black text-zinc-400 hover:text-zinc-200'
+            }`}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            JSON Scellé &amp; Signé
+          </button>
           <button
             type="button"
             role="tab"
@@ -1009,12 +1249,12 @@ export const ObsidianExportUtility: React.FC<{
             onClick={() => setFormat('markdown')}
             className={`px-2.5 py-1 rounded text-xs font-mono border flex items-center gap-1.5 ${
               format === 'markdown'
-                ? 'border-[#39FF14] bg-[#39FF14]/15 text-[#39FF14]'
-                : 'border-zinc-700 bg-black text-zinc-400'
+                ? 'border-[#FFD700] bg-[#D48A3B]/20 text-[#FFD700]'
+                : 'border-zinc-700 bg-black text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <FileText className="w-3.5 h-3.5" />
-            Markdown (.md)
+            Obsidian (.md)
           </button>
           <button
             type="button"
@@ -1023,19 +1263,85 @@ export const ObsidianExportUtility: React.FC<{
             onClick={() => setFormat('json')}
             className={`px-2.5 py-1 rounded text-xs font-mono border flex items-center gap-1.5 ${
               format === 'json'
-                ? 'border-[#FFD700] bg-[#D48A3B]/20 text-[#FFD700]'
-                : 'border-zinc-700 bg-black text-zinc-400'
+                ? 'border-cyan-400 bg-cyan-950/40 text-cyan-300'
+                : 'border-zinc-700 bg-black text-zinc-400 hover:text-zinc-200'
             }`}
           >
             <FileJson className="w-3.5 h-3.5" />
-            JSON (.json)
+            Archive (.json)
           </button>
         </div>
       </div>
 
+      {/* Cryptographic Seal & Simulated Digital Signature Summary */}
+      {format === 'sealed-crypto' && sealedBundle && (
+        <div
+          data-testid="crypto-seal-card"
+          className="rounded-lg border border-[#39FF14]/40 bg-[#040f07]/95 p-3 space-y-2 text-[11px] font-mono"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-[#39FF14]/20 border border-[#39FF14]/60 text-[#39FF14] font-bold">
+                {sealedBundle.digitalSignature.algorithm}
+              </span>
+              <span className="text-[#FFD700]">
+                Key ID : {sealedBundle.digitalSignature.keyId}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleVerifySignature()}
+              className="px-2.5 py-1 rounded border border-[#39FF14] bg-[#39FF14]/15 hover:bg-[#39FF14]/25 text-[#39FF14] font-bold flex items-center gap-1.5 transition-colors"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Vérifier la Signature
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[10px]">
+            <div className="rounded bg-black/80 border border-zinc-800 px-2 py-1.5 truncate">
+              <span className="text-zinc-500">Payload SHA-256 : </span>
+              <span className="text-[#39FF14]">{sealedBundle.digitalSignature.payloadSha256}</span>
+            </div>
+            <div className="rounded bg-black/80 border border-zinc-800 px-2 py-1.5 truncate">
+              <span className="text-zinc-500">Empreinte Clé : </span>
+              <span className="text-[#FFD700]">{sealedBundle.digitalSignature.signerFingerprint}</span>
+            </div>
+            <div className="md:col-span-2 rounded bg-black/80 border border-zinc-800 px-2 py-1.5 truncate">
+              <span className="text-zinc-500">Signature Numérique (Simulée 64o) : </span>
+              <span className="text-purple-300">{sealedBundle.digitalSignature.signatureHex}</span>
+            </div>
+          </div>
+
+          <p className="text-[10px] text-zinc-400 font-sans">
+            {sealedBundle.digitalSignature.simulatedNotice}
+          </p>
+
+          {verifyState && (
+            <div
+              role="status"
+              data-testid="crypto-verify-status"
+              className={`rounded border px-2.5 py-1.5 text-[11px] flex items-center gap-2 ${
+                verifyState.valid
+                  ? 'border-[#39FF14]/70 bg-[#39FF14]/15 text-[#39FF14]'
+                  : 'border-red-500 bg-red-950/60 text-red-300'
+              }`}
+            >
+              {verifyState.valid ? (
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+              ) : (
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+              )}
+              <span>{verifyState.message}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       <pre
         data-testid="obsidian-export-preview"
-        className="max-h-64 overflow-auto rounded-lg border border-zinc-800 bg-black/90 p-3 text-[11px] font-mono text-zinc-300 leading-relaxed whitespace-pre-wrap"
+        className="max-h-56 overflow-auto rounded-lg border border-zinc-800 bg-black/90 p-3 text-[11px] font-mono text-zinc-300 leading-relaxed whitespace-pre-wrap"
       >
         {output}
       </pre>
@@ -1043,11 +1349,18 @@ export const ObsidianExportUtility: React.FC<{
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onClick={() => void handleCopy()}
-          className="px-3 py-1.5 rounded-lg border border-zinc-700 bg-black/80 hover:border-[#39FF14] text-xs font-medium text-zinc-200 flex items-center gap-1.5"
+          onClick={() =>
+            triggerDownload(
+              `THIRTY3-CryptoSeal-${today}.signed.json`,
+              sealedJsonText,
+              'application/json;charset=utf-8'
+            )
+          }
+          disabled={!sealedBundle}
+          className="px-3.5 py-1.5 rounded-lg bg-[#39FF14] hover:bg-[#52ff33] disabled:opacity-50 text-black font-bold text-xs flex items-center gap-1.5"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-[#39FF14]" /> : <Copy className="w-3.5 h-3.5" />}
-          {copied ? 'Copié dans le presse-papiers' : 'Copier le contenu'}
+          <KeyRound className="w-3.5 h-3.5" />
+          Télécharger JSON Scellé &amp; Signé (.json)
         </button>
 
         <button
@@ -1059,25 +1372,19 @@ export const ObsidianExportUtility: React.FC<{
               'text/markdown;charset=utf-8'
             )
           }
-          className="px-3.5 py-1.5 rounded-lg bg-[#39FF14] hover:bg-[#52ff33] text-black font-bold text-xs flex items-center gap-1.5"
+          className="px-3 py-1.5 rounded-lg border border-[#FFD700]/75 bg-[#D48A3B]/20 hover:bg-[#D48A3B]/35 text-[#FFD700] font-bold text-xs flex items-center gap-1.5"
         >
           <FileText className="w-3.5 h-3.5" />
-          Télécharger Obsidian (.md)
+          Obsidian (.md)
         </button>
 
         <button
           type="button"
-          onClick={() =>
-            triggerDownload(
-              `THIRTY3-Sephiroth-${today}.json`,
-              formatObsidianJson(state),
-              'application/json;charset=utf-8'
-            )
-          }
-          className="px-3.5 py-1.5 rounded-lg border border-[#FFD700]/75 bg-[#D48A3B]/20 hover:bg-[#D48A3B]/35 text-[#FFD700] font-bold text-xs flex items-center gap-1.5"
+          onClick={() => void handleCopy()}
+          className="px-3 py-1.5 rounded-lg border border-zinc-700 bg-black/80 hover:border-[#39FF14] text-xs font-medium text-zinc-200 flex items-center gap-1.5"
         >
-          <FileJson className="w-3.5 h-3.5" />
-          Télécharger Archive (.json)
+          {copied ? <Check className="w-3.5 h-3.5 text-[#39FF14]" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? 'Copié' : 'Copier'}
         </button>
       </div>
     </div>
