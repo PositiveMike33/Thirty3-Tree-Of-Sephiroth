@@ -4,7 +4,7 @@ interface SacredCrowSvgProps {
   kliphothMode: boolean;
 }
 
-const CROW_SOURCE_URL = '/src/assets/images/ascended33_crow_emblem_1797593238463.jpg';
+const CROW_SOURCE_URL = '/src/assets/images/ascended33_crow_emblem_1797593238463.webp';
 
 let cachedTransparentCrowUrl: string | null = null;
 
